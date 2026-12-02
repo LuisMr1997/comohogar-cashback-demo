@@ -349,6 +349,7 @@ label.f{font-size:14px;font-weight:600}
 .consent{display:grid;grid-template-columns:24px 1fr;gap:10px;align-items:start;margin:4px 0 14px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);font-size:13px;line-height:1.5;color:var(--label)}
 .consent input{width:22px;height:22px;margin-top:1px;accent-color:#B85A1F}
 .consent .link{min-height:0;padding:0;font-size:13px;text-decoration:underline}
+.consent .prov{display:block;font-size:12px;color:var(--muted);margin-top:4px}
 .nf{margin-top:10px}
 
 /* Register */
@@ -436,7 +437,6 @@ label.f{font-size:14px;font-weight:600}
       <button class="btn" data-go="login">Consultar mi estado</button>
       <button class="btn out" data-go="register">Inscribirme</button>
     </div>
-    <p class="w-foot">La misma app se usa en los locales para consultar e inscribir clientes.<br><button class="link" id="dbBtn" type="button">Ver base de inscritos (demo)</button></p>
   </section>
 
   <!-- LOGIN -->
@@ -450,15 +450,10 @@ label.f{font-size:14px;font-weight:600}
       <label class="f" for="cedula">Número de cédula</label>
       <div class="field" id="field"><input id="cedula" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="10 dígitos" aria-describedby="hint"></div>
       <div class="hint" id="hint" role="status">Sin guiones ni espacios.</div>
-      <label class="consent"><input type="checkbox" id="consent"><span><span data-consent></span> <button type="button" class="link" data-policy>Leer la política completa</button></span></label>
+      <label class="consent"><input type="checkbox" id="consent"><span><span data-consent></span> <a class="link" data-policy target="_blank" rel="noopener">Política de Privacidad y Protección de Datos Personales</a><small class="prov">Enlace provisional hasta tener confirmación.</small></span></label>
       <button class="btn" id="btnLogin" type="submit" disabled>Consultar</button>
       <button class="btn out nf" id="notFound" type="button" hidden>Inscribirme con esta cédula</button>
     </form>
-    <div class="demo">
-      <h2>Cédulas de prueba</h2>
-      <p>Clientes de ejemplo con datos de prueba. Toca una para cargarla.</p>
-      <div class="demo-list" id="demoList"></div>
-    </div>
   </section>
 
   <!-- REGISTER -->
@@ -478,7 +473,7 @@ label.f{font-size:14px;font-weight:600}
         <div><label class="f" for="rCorreo">Correo</label><div class="field txt"><input id="rCorreo" type="email" inputmode="email" autocomplete="email"></div></div>
       </div>
       <div class="hint" id="rHint" role="status"><span class="req">*</span> Obligatorio.</div>
-      <label class="consent"><input type="checkbox" id="rConsent"><span><span data-consent></span> <button type="button" class="link" data-policy>Leer la política completa</button></span></label>
+      <label class="consent"><input type="checkbox" id="rConsent"><span><span data-consent></span> <a class="link" data-policy target="_blank" rel="noopener">Política de Privacidad y Protección de Datos Personales</a><small class="prov">Enlace provisional hasta tener confirmación.</small></span></label>
       <button class="btn" id="btnReg" type="submit">Guardar inscripción</button>
     </form>
   </section>
@@ -644,7 +639,8 @@ const CONFIG = {
   consent: {
     // Short text: to be provided by the lawyers
     short: 'Acepto el uso de mis datos personales (nombres, cédula, dirección y contacto) por parte de Comohogar S.A. para administrar mi cuenta y mis beneficios.',
-    url: '', // long text published on the website (official link pending)
+    // Provisional until legal confirms the final link
+    url: 'https://www.sukasa.com/landing-page?page=politica_de_privacidad_y_proteccion_de_datos_personales',
   },
 };
 
@@ -768,20 +764,6 @@ $('#loginForm').addEventListener('submit', e => {
   }, 700);
 });
 $('#notFound').addEventListener('click', () => { $('#rCedula').value = input.value; go('register'); });
-// Label each test cédula with its estimated level, ordered Silver → Gold → Platinum.
-const chipTier = c => tierFor((c.totales.acumulado - c.totales.devolucion) / BASE_RATE);
-const DEMO_IDS = ['1759083015', '1799999998', '1778657971'];
-$('#demoList').innerHTML = CLIENTS.filter(c => DEMO_IDS.includes(c.id))
-  .sort((a, b) => TIERS.indexOf(chipTier(a)) - TIERS.indexOf(chipTier(b)) || a.id.localeCompare(b.id))
-  .map(c => `<button type="button" class="chip chip-tier" data-id="${c.id}" title="${titleCase(c.nombre)}">
-    <b class="chip-lvl lvl-${chipTier(c).key}">${chipTier(c).name}${c.demo ? ' · demo' : ''}</b><span>${c.id}</span></button>`).join('');
-$('#demoList').addEventListener('click', e => {
-  const b = e.target.closest('.chip'); if (!b) return;
-  input.value = b.dataset.id; $('#notFound').hidden = true; syncLoginBtn();
-  setHint(consent.checked ? shortName(CLIENTS.find(x => x.id === b.dataset.id).nombre) : 'Acepta el uso de tus datos personales para continuar.');
-  input.focus();
-});
-
 function login(cl){
   current = cl;
   sessionStorage.setItem('cedula', cl.id);
@@ -1128,21 +1110,7 @@ document.addEventListener('click', e => {
   if (l) rows.push(['Vigencia', l.left > 0.009 ? `Vence el ${fmtDay(l.exp)} · quedan ${money(l.left)}` : 'Ya usado']);
   openSheet({ title:v.t.title, amt:`<span class="${v.cls}">${v.sign}${money(v.amount)}</span>`, rows, rel:relatedNote(v) || '' }, r);
 });
-document.addEventListener('click', e => {
-  if (!e.target.closest('[data-policy]')) return;
-  e.preventDefault();
-  if (CONFIG.consent.url) return window.open(CONFIG.consent.url, '_blank', 'noopener');
-  openSheet({ title:'Uso de datos personales', rel:'Aquí se abre el texto completo publicado en la web de Comohogar (enlace oficial pendiente de los abogados).',
-    body:`<p class="note" style="margin-top:12px">${esc(CONFIG.consent.short)}</p>` });
-});
-$('#dbBtn').addEventListener('click', e => {
-  const all = db.all();
-  openSheet({ title:`Base de inscritos · ${all.length}`, rel:'Demo: se guarda en este navegador. En producción va a la base de Comohogar con la fecha de aceptación.',
-    body: all.length ? all.slice().reverse().map(r => `<div class="dbrow"><b>${esc(`${r.nombres || ''} ${r.apellidos || ''}`.trim() || r.cedula)}</b>
-      <span>C.I. ${esc(r.cedula)}${r.direccion ? ' · ' + esc(r.direccion) : ''}</span>
-      <span>${r.origen === 'inscripcion' ? 'Inscripción' : 'Consulta'} · acepta uso de datos ${new Date(r.consentimiento.fecha).toLocaleString('es-EC')}</span></div>`).join('')
-      : '<p class="empty" style="padding:16px 0">Aún no hay registros.</p>' }, e.currentTarget);
-});
+document.querySelectorAll('[data-policy]').forEach(a => a.href = CONFIG.consent.url);
 // Explains a movement using the client's own history
 function relatedNote(v){
   const prior = views().filter(x => x.date < v.date);
