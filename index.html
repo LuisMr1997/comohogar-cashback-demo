@@ -485,7 +485,7 @@ label.f{font-size:14px;font-weight:600}
       <button class="ghost" data-logout>Salir</button>
     </div>
     <div class="body">
-      <div class="greet"><h1 id="hello">Hola</h1><p id="since"></p></div>
+      <div class="greet"><h1 id="hello">Hola</h1></div>
       <div class="card-wrap">
         <button class="card" id="card" aria-pressed="false" aria-describedby="capTxt">
           <span class="face front" id="cardFront">
@@ -495,7 +495,7 @@ label.f{font-size:14px;font-weight:600}
               <span class="c-mid"><span class="c-lbl" style="display:block">Disponible</span><span class="c-amt num" id="cDisp" style="display:block">$0.00</span><span class="c-valid">Válida en Sukasa · Todohogar</span></span>
               <span class="c-bot">
                 <span><span class="c-name" id="cName" style="display:block"></span><span class="c-id num" id="cId" style="display:block"></span></span>
-                <span class="c-since">Miembro desde<b id="cSince"></b></span>
+                <span class="c-since">Vigencia<b id="cSince"></b></span>
               </span>
             </span>
           </span>
@@ -890,7 +890,9 @@ function renderCard(){
   $('#cDisp').textContent = money(i.T.disponible);
   $('#cName').textContent = shortName(current.nombre);
   $('#cId').textContent = maskId(current.id);
-  $('#cSince').textContent = monthYear(asc[0].date);
+  // Card validity: extends with each purchase, so it is the latest expiry (same as the app)
+  const exps = lots().map(l => l.exp);
+  $('#cSince').textContent = exps.length ? fmtDay(new Date(Math.max(...exps))) : '—';
   // Ladder: equal steps; marker placed inside its step (Platinum step drawn up to 2× its minimum)
   const idx = TIERS.indexOf(i.tier), t = i.tier;
   const top = t.max === Infinity ? t.min * 2 : t.max;
@@ -931,7 +933,6 @@ function campaignHtml(c){
 function renderHome(){
   const T = current.totales, v = views(), asc = [...v].reverse(), i = tierInfo();
   $('#hello').textContent = `Hola, ${shortName(current.nombre)}`;
-  $('#since').textContent = `Miembro desde ${monthYear(asc[0].date)}`;
   renderCard(); paintCaption(false);
 
   const promo = promoFor(i.tier)[0];
@@ -1005,15 +1006,10 @@ function facts(asc){
   const waits = uses.map(u => { const g = gens.filter(x => x.date <= u.date).pop(); return g ? (u.date - g.date) / 86400000 : null; }).filter(x => x !== null);
   const avgWait = waits.length ? waits.reduce((a, b) => a + b, 0) / waits.length : null;
   const waitTxt = avgWait === null ? '—' : avgWait < 1 ? 'Mismo día' : `${Math.round(avgWait)} días`;
-  const stores = {};
-  asc.forEach(v => stores[v.local] = (stores[v.local] || 0) + 1);
-  const [fav, favN] = Object.entries(stores).sort((a, b) => b[1] - a[1])[0];
-  const nStores = Object.keys(stores).length;
   const best = gens.reduce((a, b) => b.acumulado > a.acumulado ? b : a, gens[0]);
   const row = (k, sub, v, cls = '') => `<div class="frow"><span class="k">${k}<small>${sub}</small></span><span class="v num ${cls}">${v}</span></div>`;
   return row('Ahorro en compras', `en ${uses.length} ${uses.length === 1 ? 'factura pagada' : 'facturas pagadas'} con cashback`, money(T.usado))
     + row('Facturas con cashback', `promedio ${money(T.acumulado / gens.length)} por factura`, gens.length)
-    + row('Tu local', `${favN} de ${asc.length} movimientos${nStores > 1 ? ` · ${nStores} locales distintos` : ''}`, storeName(fav).replace('Sukasa ', ''))
     + row('Tiempo para usarlo', avgWait === null ? 'aún no has usado tu cashback' : 'en promedio desde que lo ganas', waitTxt)
     + row('Tu mayor cashback', `${storeName(best.local)} · ${fmtFull(best.date)}`, '+' + money(best.acumulado), 'pos');
 }
